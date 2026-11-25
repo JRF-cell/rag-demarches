@@ -58,5 +58,11 @@ bootstrap:
 dev-split:
 	$(PY) -m src.training.dev_split
 
+pairs-dry:
+	$(PY) -m src.training.generate_pairs
+
+pairs:
+	$(PY) -u -m src.training.generate_pairs --call
+
 api:
 	@echo "Not implemented yet"; exit 1
