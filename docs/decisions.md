@@ -223,3 +223,65 @@ Retrieval metrics on trap questions apply to the categories that have relevant c
 **Consequences.**
 - No interval is corrected for multiple comparisons; the report lists every comparison made, so the reader sees how many there are.
 - The same procedure compares the base and fine-tuned models in phase 4.
+
+## D16. Fine-tuning pairs
+
+- **Date:** 2026-11-25
+- **Status:** accepted
+
+**Context.** Fine-tuning needs (question, chunk) pairs drawn from train sheets only. After removing the target sheets of trap questions (D12), conditional chunks (D11), chunks under 40 words, chunks whose text also appears in a test sheet, and duplicate texts, 20 451 chunks of 2 254 train sheets remain. The free tier of `gemma-4-31b-it` allows 30 requests and 16 000 tokens per minute and 14 400 requests per day; tokens per minute is the binding limit.
+
+**Decision.**
+- 10 000 eligible chunks, drawn with seed 42 so that every eligible sheet has at least one chunk, the rest drawn at random.
+- One question per chunk, written by `gemma-4-31b-it`, up to five chunks of the same sheet per call. Gemma belongs to a different family from the model that wrote the test questions (D9), so the fine-tuned model cannot learn the style of the test questions.
+- A question is dropped when at least 70 % of its content words appear in its chunk (same measure as D9), and duplicate questions are dropped.
+- Calls are paced on tokens per minute as well as requests per minute, cached on disk and resumable. The number of calls and tokens is estimated with the real prompts and approved before the run.
+
+**Rejected options.**
+- Every eligible chunk: about twice the generation time for a first run; the cache allows extending the set later without paying twice.
+- 5 000 chunks: thinner coverage of the sheets.
+
+**Consequences.**
+- A random sample of generated pairs is read by hand before training.
+- Pairs are versioned (`data/pairs/`) so that training can be reproduced without calling the API.
+
+## D17. Development set for fine-tuning
+
+- **Date:** 2026-11-25
+- **Status:** accepted
+
+**Context.** Hyperparameters and checkpoints must be chosen without the test set.
+
+**Decision.** 10 % of the train sheets form a development set, drawn by groups of linked sheets and stratified by theme with the method of D7, seed 42, frozen in `eval/dev_split.json`. Pairs of dev sheets are never trained on. Dev metrics are computed on an index of train and dev chunks only, so test chunks are never encoded before the final evaluation. A test checks that train, dev and test sheets are disjoint.
+
+**Rejected options.**
+- Holding out random pairs: two questions on the same sheet, or on two sheets sharing a text, could fall on both sides.
+
+**Consequences.**
+- Dev questions are written by the same model as the training pairs, so the dev gain likely overestimates the test gain; dev only ranks settings against each other.
+
+## D6. Fine-tuning hyperparameters
+
+- **Date:** 2026-11-25
+- **Status:** accepted
+
+**Decision.**
+- Loss: `CachedMultipleNegativesRankingLoss` (in-batch negatives), effective batch 128 computed in mini-batches of 32.
+- Same prefixes as the base model (`query: `, `passage: `), 512 input tokens, fp16, 10 % linear warmup, at most 3 epochs, seed 42.
+- Dev evaluation twice per epoch; the checkpoint with the best dev MRR@10 is kept.
+- Search on dev in four runs: learning rate 1e-5, 2e-5 and 5e-5 without hard negatives, then the best rate with one BM25 hard negative per pair. A hard negative is the best BM25 (with stemming) result among train chunks that is not from the same sheet, not from a linked sheet and not an identical text.
+
+**Rejected options.**
+- Plain `MultipleNegativesRankingLoss`: memory caps the batch near 32, so each question sees fewer negatives.
+- A wider grid: more GPU time for settings that dev cannot rank reliably.
+
+## D5. Where fine-tuning runs
+
+- **Date:** 2026-11-25
+- **Status:** accepted
+
+**Decision.** Training runs on a free Kaggle GPU notebook; inputs are uploaded as a Kaggle dataset, the trained model is downloaded and never versioned, and training logs are copied to `results/`. The final test evaluation runs locally with the same script and device as the baseline (`src/retrieval/run.py`, MPS), so latencies stay comparable.
+
+**Rejected options.**
+- Free Colab: no guaranteed GPU and sessions that disconnect.
+- Final evaluation on Kaggle: faster encoding, but latencies would not be comparable with the baseline.
