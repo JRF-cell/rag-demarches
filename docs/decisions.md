@@ -145,3 +145,25 @@ Each entry follows a short ADR format: context, decision, rejected options, rati
 **Consequences.**
 - A few train sheets give no fine-tuning pair.
 - The relevant chunks of trap questions are chosen by hand and validated at the same time as the questions.
+
+## D13. Evaluation subsets
+
+- **Date:** 2026-11-25
+- **Status:** accepted
+
+**Context.** `eval/questions_validees.jsonl` mixes questions reviewed by hand (`accepted`, `edited`) with questions accepted without review (`auto_accepted`), whose quality is only estimated from the rejection rate of the sample. The trap questions of D12 test other behaviours and are few per category.
+
+**Decision.** From phase 3 on, every metric is reported on three subsets:
+- all validated questions;
+- the questions reviewed by hand (`accepted` + `edited`);
+- the trap questions, per category.
+
+Retrieval metrics on trap questions apply to the categories that have relevant chunks (`colloquial`, `false_premise`); out-of-corpus and vague questions are scored on refusal in phase 6. Each table gives the number of questions of each subset next to the metric.
+
+**Rejected options.**
+- All questions only: hides whether unreviewed questions behave differently from reviewed ones.
+- Reviewed questions only: discards most of the set and widens the confidence interval.
+
+**Consequences.**
+- A gap between "all" and "reviewed" is a signal on the quality of auto-accepted questions, not on the system.
+- With few trap questions per category, a single question moves the rate by a large step, so counts are shown next to rates.
