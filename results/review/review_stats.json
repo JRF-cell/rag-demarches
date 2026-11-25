@@ -2,9 +2,10 @@
   "candidates": 320,
   "by_status": {
     "accepted": 53,
+    "auto_accepted": 240,
     "edited": 27
   },
-  "undecided": 240,
+  "undecided": 0,
   "sample": {
     "size": 80,
     "seed": 42,
