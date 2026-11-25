@@ -57,9 +57,9 @@ def http_post(url: str, body: dict, api_key: str) -> dict:
 
 
 def response_text(response: dict) -> str:
-    """Text of the first candidate of a generateContent response."""
+    """Answer text of the first candidate, without the model's thinking parts."""
     parts = response["candidates"][0]["content"]["parts"]
-    return "".join(p.get("text", "") for p in parts)
+    return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 
 
 class GeminiClient:

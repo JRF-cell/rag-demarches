@@ -169,3 +169,14 @@ def test_client_raises_service_unavailable_on_persistent_503(tmp_path):
 
     with pytest.raises(RuntimeError, match="HTTP 400"):
         make_client(tmp_path, bad_request).generate("q", {})
+
+
+def test_response_text_skips_thinking_parts():
+    from src.evaluation.gemini import response_text
+
+    response = {
+        "candidates": [
+            {"content": {"parts": [{"text": "reasoning", "thought": True}, {"text": "[]"}]}}
+        ]
+    }
+    assert response_text(response) == "[]"
