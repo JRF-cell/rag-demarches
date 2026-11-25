@@ -1,8 +1,8 @@
 """Terminal helper to review candidate questions one by one.
 
 Each decision is appended to `eval/review_decisions.jsonl` (the last decision for an id wins),
-so a review can be stopped and resumed at any time. The validated set itself is written by
-hand from these decisions. `--stats` writes acceptance and rejection counts to `results/`.
+so a review can be stopped and resumed at any time. `build_validated` turns them into the
+validated set. `--stats` writes acceptance and rejection counts to `results/`.
 
 With `--sample N --seed S`, only a random sample of the candidates is reviewed; the sample is
 frozen in `eval/review_sample.json`. `--accept-rest` then marks every candidate without a

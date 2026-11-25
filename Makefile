@@ -2,7 +2,7 @@ PYTHON ?= python3.11
 VENV := .venv
 PY := $(VENV)/bin/python
 
-.PHONY: install data explore split questions questions-dry review review-sample test lint format eval api
+.PHONY: install data explore split questions questions-dry review review-sample validated test lint format eval api
 
 install:
 	$(PYTHON) -m venv $(VENV)
@@ -31,6 +31,9 @@ review:
 
 review-sample:
 	$(PY) -m src.evaluation.review --sample 80 --seed 42
+
+validated:
+	$(PY) -m src.evaluation.build_validated
 
 test:
 	$(PY) -m pytest
