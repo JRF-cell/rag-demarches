@@ -167,3 +167,42 @@ Retrieval metrics on trap questions apply to the categories that have relevant c
 **Consequences.**
 - A gap between "all" and "reviewed" is a signal on the quality of auto-accepted questions, not on the system.
 - With few trap questions per category, a single question moves the rate by a large step, so counts are shown next to rates.
+
+## D3. Base embedding model
+
+- **Date:** 2026-11-25
+- **Status:** accepted (the reranker is chosen in phase 5)
+
+**Context.** The dense baseline must read French, take chunks of up to 297 words (`results/corpus_stats.json`), run on a laptop CPU or a free Kaggle GPU, and be small enough to be fine-tuned for free in phase 4.
+
+**Decision.** `intfloat/multilingual-e5-base`, pinned to revision `d128750597153bb5987e10b1c3493a34e5a4502a` (MIT licence, 278M parameters, 768 dimensions, 512 input tokens, from its model card and config). Queries are prefixed with `query: ` and chunks with `passage: `, as the model expects. Vectors are L2-normalised.
+
+**Rejected options.**
+- `BAAI/bge-m3`: longer input and probably stronger, but about twice the size, which makes encoding and free fine-tuning slower.
+- `paraphrase-multilingual-MiniLM-L12-v2`: fast, but its default input length is far below the length of our longest chunks, so many chunks would be truncated.
+
+**Consequences.**
+- The share of chunks longer than 512 tokens is measured with the model's tokenizer before encoding (`results/token_lengths/`).
+- Phase 4 fine-tunes this same model, so base and fine-tuned results are directly comparable.
+
+## D14. Lexical, dense and hybrid baselines
+
+- **Date:** 2026-11-25
+- **Status:** accepted
+
+**Context.** There is no development set: any parameter tuned by looking at test scores would leak the test set into the method.
+
+**Decision.**
+- BM25 with `bm25s` and default parameters, on the indexed text of D2 (header and body). Tokenizer written by hand: lower case, accents removed, French stop words removed. Two variants, reported separately: without stemming, and with the French Snowball stemmer from `PyStemmer`.
+- Dense search: exact dot product over normalised vectors with numpy. The corpus fits in memory, so an approximate index would only add error.
+- Hybrid: reciprocal rank fusion with k = 60, fixed in advance, over the top 100 results of each list.
+- Encoding throughput is measured locally on a sample first; the full corpus moves to a free Kaggle GPU only if the local run is too slow. Vectors are cached under `data/`, not versioned.
+
+**Rejected options.**
+- No stemming only: French inflection penalises BM25, which would make the dense model look better than it is.
+- Weighted sum of normalised scores for the hybrid: the weight would have to be tuned, and the only labelled set is the test set.
+- faiss: unnecessary at this size, and an approximate index would mix search error with model error.
+
+**Consequences.**
+- The lexical baseline reported against the dense model is the better of the two BM25 variants, and both are published.
+- Phase 4 uses a development set drawn from train sheets for every tuned hyperparameter.
