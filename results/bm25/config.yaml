@@ -1,0 +1,6 @@
+# Lexical baseline without stemming (D14). bm25s defaults: k1=1.5, b=0.75, Lucene variant.
+name: bm25
+seed: 42
+method: bm25
+stem: false
+top_k: 100
