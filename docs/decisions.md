@@ -124,3 +124,24 @@ Each entry follows a short ADR format: context, decision, rejected options, rati
 - The split of D7 is untouched.
 - 51 of the excluded chunks belong to test sheets (`results/questions/estimate.json`).
 - A retrieved chunk can still carry a condition-dependent statement without its condition; this is listed as a limitation of the answers.
+
+## D12. Hand-written trap questions
+
+- **Date:** 2026-11-25
+- **Status:** accepted
+
+**Context.** Generated questions are all answerable, written from one chunk and phrased cleanly. They do not test what a real user also sends: questions outside the corpus, vague questions, colloquial wording, and questions built on a false premise. Trap questions were written by hand for these four cases. The sheets that answer the colloquial and false-premise questions are mostly train sheets (field `target_split`), because the topics were chosen for being common, not by split. Phase 4 generates fine-tuning pairs from train sheets, so a fine-tuned model could have seen pairs about the very sheets these questions target.
+
+**Decision.**
+- Trap questions live in `eval/questions_pieges.jsonl`, apart from the generated set. Each line has a `category`, an `expected_behavior`, the relevant chunks (empty for out-of-corpus and vague questions, extended to identical chunks as in D8), the target sheets, and a `correction` for false premises.
+- Their results are reported separately from the generated set.
+- Fine-tuning pairs are never generated from the target sheets of a trap question. The split of D7 is unchanged: these sheets stay train sheets and stay in the retrieval index.
+
+**Rejected options.**
+- Keep the trap questions with no exclusion: base and fine-tuned models could only be compared on the few questions whose target is a test sheet.
+- Rewrite the questions so that they target test sheets: removes the leak but moves away from the most common real requests.
+- Merge them into the generated set: their expected behaviour differs, half of them have no relevant chunk, and the metrics of the generated set would no longer be comparable across runs.
+
+**Consequences.**
+- A few train sheets give no fine-tuning pair.
+- The relevant chunks of trap questions are chosen by hand and validated at the same time as the questions.
