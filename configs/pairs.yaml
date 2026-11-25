@@ -18,8 +18,12 @@ overlap_drop: 0.7
 # Estimates for the dry run and pacing: 4.07 chars per token was measured on the phase 2
 # prompts (results/questions/generation_stats.json); 92 output tokens per question is the
 # phase 2 average, which also included a short answer, so it is an upper bound here.
+# The probe call to gemma-4-31b-it (one prompt of 4 chunks, cache/llm) measured 4.01 chars per
+# prompt token, 219 answer tokens (55 per question) and 824 thinking tokens (206 per question),
+# which also count toward tokens per minute. One call only: rough figures.
 chars_per_token: 4.0
-output_tokens_per_question: 92
+output_tokens_per_question: 55
+thinking_tokens_per_question: 206
 # Set to false if the probe call shows the model rejects these generation options.
 send_seed: true
 json_mode: true

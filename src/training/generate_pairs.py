@@ -113,7 +113,10 @@ def generation_config(config: dict) -> dict:
 def expected_tokens(plan: dict, config: dict) -> int:
     """Input plus output tokens of one call, estimated from characters (dry run and pacing)."""
     tokens_in = len(plan["prompt"]) / config["chars_per_token"]
-    return round(tokens_in + len(plan["chunk_ids"]) * config["output_tokens_per_question"])
+    per_question = config["output_tokens_per_question"] + config.get(
+        "thinking_tokens_per_question", 0
+    )
+    return round(tokens_in + len(plan["chunk_ids"]) * per_question)
 
 
 def estimate(plans: list[dict], client: GeminiClient, config: dict) -> dict:
