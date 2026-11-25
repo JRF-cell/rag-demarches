@@ -206,3 +206,20 @@ Retrieval metrics on trap questions apply to the categories that have relevant c
 **Consequences.**
 - The lexical baseline reported against the dense model is the better of the two BM25 variants, and both are published.
 - Phase 4 uses a development set drawn from train sheets for every tuned hyperparameter.
+
+## D15. Uncertainty on differences between runs
+
+- **Date:** 2026-11-25
+- **Status:** accepted
+
+**Context.** Some gaps between methods amount to one or two questions out of 320, and the reviewed subset has 80 questions. A table of means alone cannot tell a real gap from noise.
+
+**Decision.** Every comparison of two runs is reported with a paired bootstrap over questions: 10 000 resamples, seed 42, 95 % percentile interval on the mean difference, the share of resamples where the second run does not beat the first, and the count of questions won by each run (`configs/bootstrap.yaml`, `results/bootstrap/comparisons.json`). It covers the "all" and "reviewed" subsets of D13; trap subsets are commented question by question instead, as an interval over a handful of questions carries no information.
+
+**Rejected options.**
+- Unpaired intervals on each run: ignore that both runs answer the same questions, so they are much wider than needed.
+- A McNemar test on Recall@k only: fits binary metrics but not MRR.
+
+**Consequences.**
+- No interval is corrected for multiple comparisons; the report lists every comparison made, so the reader sees how many there are.
+- The same procedure compares the base and fine-tuned models in phase 4.
