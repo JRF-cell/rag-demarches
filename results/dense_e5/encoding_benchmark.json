@@ -1,0 +1,8 @@
+{
+ "device": "mps",
+ "chunks": 512,
+ "seconds": 13.6,
+ "chunks_per_second": 37.6,
+ "corpus_chunks": 36931,
+ "projected_corpus_minutes": 16.4
+}

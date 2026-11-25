@@ -1,0 +1,12 @@
+{
+ "model": "intfloat/multilingual-e5-base",
+ "revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+ "chunks": 36931,
+ "limit": 512,
+ "over_limit": 35,
+ "over_limit_share": 0.0009,
+ "p50": 202,
+ "p90": 397,
+ "p99": 446,
+ "max": 630
+}
