@@ -1,0 +1,10 @@
+# Paired bootstrap on per-question metrics (D15). New config; existing configs are unchanged.
+name: bootstrap
+seed: 42
+n_resamples: 10000
+comparisons:
+  - [bm25, bm25_stem]
+  - [bm25_stem, dense_e5]
+  - [dense_e5, hybrid]
+subsets: [all, reviewed]
+metrics: [chunk_recall@5, chunk_recall@10, chunk_mrr@10]

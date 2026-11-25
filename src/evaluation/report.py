@@ -73,6 +73,32 @@ def method_lines(names: list[str], root: Path = RESULTS_DIR) -> list[str]:
     return lines
 
 
+def bootstrap_lines(root: Path = RESULTS_DIR) -> list[str]:
+    """Table of paired bootstrap differences, if `results/bootstrap/` exists."""
+    path = root / "bootstrap" / "comparisons.json"
+    if not path.exists():
+        return []
+    config = yaml.safe_load((root / "bootstrap" / "config.yaml").read_text())
+    lines = [
+        "## Paired differences",
+        "",
+        f"Paired bootstrap over questions ({config['n_resamples']} resamples, seed {config['seed']}):",
+        "mean of B - A with its 95 % percentile interval. `P(B <= A)` is the share of resamples",
+        "where B does not beat A. Trap subsets are too small for an interval.",
+        "",
+        "| B - A | subset | n | metric | delta | 95 % interval | P(B <= A) | B wins / A wins |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for r in json.loads(path.read_text()):
+        low, high = r["ci95"]
+        lines.append(
+            f"| {r['b']} - {r['a']} | {r['subset']} | {r['n']} | {r['metric']} | "
+            f"{r['delta']:+.3f} | [{low:+.3f}, {high:+.3f}] | {r['share_not_better']:.3f} | "
+            f"{r['b_wins']} / {r['a_wins']} |"
+        )
+    return [*lines, ""]
+
+
 def render(metrics: dict[str, dict], root: Path = RESULTS_DIR) -> str:
     """Full report text."""
     out = [
@@ -99,6 +125,7 @@ def render(metrics: dict[str, dict], root: Path = RESULTS_DIR) -> str:
         *latency_table(metrics),
         "",
     ]
+    out += bootstrap_lines(root)
     bench = root / "dense_e5" / "encoding_benchmark.json"
     tokens = root / "token_lengths" / "dense_e5.json"
     if bench.exists() and tokens.exists():

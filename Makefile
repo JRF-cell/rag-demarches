@@ -2,7 +2,7 @@ PYTHON ?= python3.11
 VENV := .venv
 PY := $(VENV)/bin/python
 
-.PHONY: install data explore split questions questions-dry review review-sample validated test lint format eval report api
+.PHONY: install data explore split questions questions-dry review review-sample validated test lint format eval report bootstrap api
 
 install:
 	$(PYTHON) -m venv $(VENV)
@@ -49,8 +49,11 @@ format:
 eval:
 	$(PY) -m src.retrieval.run $(EXP)
 
-report:
+report: bootstrap
 	$(PY) -m src.evaluation.report
+
+bootstrap:
+	$(PY) -m src.evaluation.bootstrap
 
 api:
 	@echo "Not implemented yet"; exit 1
