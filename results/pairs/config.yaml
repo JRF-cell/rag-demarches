@@ -1,0 +1,25 @@
+# Fine-tuning pairs from train sheets (D16), written by Gemma 4 31B on the free tier.
+name: pairs
+seed: 42
+# Exact id from the models.list endpoint.
+model: gemma-4-31b-it
+# Free tier shown in AI Studio: 30 RPM, 16K TPM, 14.4K RPD. Margins below the limits.
+requests_per_minute: 25
+tokens_per_minute: 14000
+requests_per_day: 14400
+max_calls_per_run: 3100
+n_chunks: 10000
+chunks_per_call: 5
+min_chunk_words: 40
+temperature: 0.7
+prompt_version: v1
+# A question sharing this share of content words with its chunk is dropped (same measure as D9).
+overlap_drop: 0.7
+# Estimates for the dry run and pacing: 4.07 chars per token was measured on the phase 2
+# prompts (results/questions/generation_stats.json); 92 output tokens per question is the
+# phase 2 average, which also included a short answer, so it is an upper bound here.
+chars_per_token: 4.0
+output_tokens_per_question: 92
+# Set to false if the probe call shows the model rejects these generation options.
+send_seed: true
+json_mode: true
