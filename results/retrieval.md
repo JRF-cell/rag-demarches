@@ -58,6 +58,33 @@ includes encoding the corpus when its vectors were not cached yet.
 | dense_e5 | 15.15 | 1174.3 | 36931 |
 | hybrid | 15.66 | 13.5 | 36931 |
 
+## Paired differences
+
+Paired bootstrap over questions (10000 resamples, seed 42):
+mean of B - A with its 95 % percentile interval. `P(B <= A)` is the share of resamples
+where B does not beat A. Trap subsets are too small for an interval.
+
+| B - A | subset | n | metric | delta | 95 % interval | P(B <= A) | B wins / A wins |
+|---|---|---|---|---|---|---|---|
+| bm25_stem - bm25 | all | 320 | chunk_recall@5 | +0.041 | [+0.000, +0.081] | 0.027 | 28 / 15 |
+| bm25_stem - bm25 | all | 320 | chunk_recall@10 | +0.034 | [+0.000, +0.069] | 0.026 | 21 / 10 |
+| bm25_stem - bm25 | all | 320 | chunk_mrr@10 | +0.027 | [-0.005, +0.060] | 0.054 | 70 / 57 |
+| bm25_stem - bm25 | reviewed | 80 | chunk_recall@5 | +0.113 | [+0.025, +0.200] | 0.005 | 11 / 2 |
+| bm25_stem - bm25 | reviewed | 80 | chunk_recall@10 | +0.050 | [-0.013, +0.125] | 0.097 | 6 / 2 |
+| bm25_stem - bm25 | reviewed | 80 | chunk_mrr@10 | +0.037 | [-0.040, +0.115] | 0.176 | 20 / 16 |
+| dense_e5 - bm25_stem | all | 320 | chunk_recall@5 | +0.097 | [+0.041, +0.156] | 0.000 | 61 / 30 |
+| dense_e5 - bm25_stem | all | 320 | chunk_recall@10 | +0.091 | [+0.044, +0.138] | 0.000 | 44 / 15 |
+| dense_e5 - bm25_stem | all | 320 | chunk_mrr@10 | +0.119 | [+0.073, +0.165] | 0.000 | 129 / 64 |
+| dense_e5 - bm25_stem | reviewed | 80 | chunk_recall@5 | +0.175 | [+0.062, +0.287] | 0.001 | 18 / 4 |
+| dense_e5 - bm25_stem | reviewed | 80 | chunk_recall@10 | +0.125 | [+0.037, +0.212] | 0.004 | 12 / 2 |
+| dense_e5 - bm25_stem | reviewed | 80 | chunk_mrr@10 | +0.207 | [+0.111, +0.305] | 0.000 | 40 / 13 |
+| hybrid - dense_e5 | all | 320 | chunk_recall@5 | +0.003 | [-0.037, +0.047] | 0.464 | 24 / 23 |
+| hybrid - dense_e5 | all | 320 | chunk_recall@10 | -0.006 | [-0.044, +0.031] | 0.664 | 17 / 19 |
+| hybrid - dense_e5 | all | 320 | chunk_mrr@10 | -0.019 | [-0.054, +0.016] | 0.847 | 76 / 74 |
+| hybrid - dense_e5 | reviewed | 80 | chunk_recall@5 | -0.050 | [-0.125, +0.013] | 0.950 | 2 / 6 |
+| hybrid - dense_e5 | reviewed | 80 | chunk_recall@10 | -0.013 | [-0.087, +0.062] | 0.687 | 4 / 5 |
+| hybrid - dense_e5 | reviewed | 80 | chunk_mrr@10 | -0.088 | [-0.161, -0.017] | 0.993 | 17 / 24 |
+
 ## Dense encoding
 
 - Throughput on `mps`: 37.6 chunks/s (512 sampled chunks).
