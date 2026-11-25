@@ -1,0 +1,28 @@
+{
+  "candidates": 320,
+  "by_status": {
+    "accepted": 53,
+    "edited": 27
+  },
+  "undecided": 240,
+  "sample": {
+    "size": 80,
+    "seed": 42,
+    "complete": true,
+    "reviewed": 80,
+    "by_status": {
+      "accepted": 53,
+      "edited": 27
+    },
+    "rejection_rate": 0.0,
+    "reject_reasons": {},
+    "edited_fields": {
+      "answer": 16,
+      "question": 10,
+      "relevant": 4
+    },
+    "overlap_flagged_reviewed": 6,
+    "rejected_among_overlap_flagged": 0
+  },
+  "human_reviewed_outside_sample": 0
+}
