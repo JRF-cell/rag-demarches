@@ -1,0 +1,60 @@
+{
+  "fiches": {
+    "train": 2058,
+    "dev": 230
+  },
+  "chunks": {
+    "train": 26622,
+    "dev": 2664
+  },
+  "leak": {
+    "test_chunks": 2555,
+    "leaked": 0
+  },
+  "dev_fiches_by_theme": {
+    "Argent - Impôts - Consommation": {
+      "dev": 30,
+      "total": 302
+    },
+    "Associations, fondations et fonds de dotation": {
+      "dev": 6,
+      "total": 67
+    },
+    "Famille - Scolarité": {
+      "dev": 29,
+      "total": 290
+    },
+    "Justice": {
+      "dev": 18,
+      "total": 177
+    },
+    "Logement": {
+      "dev": 27,
+      "total": 266
+    },
+    "Loisirs - Sports - Culture": {
+      "dev": 5,
+      "total": 53
+    },
+    "Papiers - Citoyenneté - Élections": {
+      "dev": 17,
+      "total": 152
+    },
+    "Social - Santé": {
+      "dev": 21,
+      "total": 206
+    },
+    "Transports - Mobilité": {
+      "dev": 16,
+      "total": 165
+    },
+    "Travail - Formation": {
+      "dev": 48,
+      "total": 485
+    },
+    "Étranger - Europe": {
+      "dev": 13,
+      "total": 125
+    }
+  }
+}

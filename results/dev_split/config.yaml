@@ -1,0 +1,5 @@
+# Development set for fine-tuning (D17): 10 % of the train sheets, by linked groups, per theme.
+name: dev_split
+seed: 42
+dev_fraction: 0.1
+link_min_words: 20
