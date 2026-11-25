@@ -1,7 +1,8 @@
 """Gemini API calls with a disk cache, request pacing and backoff on rate-limit errors.
 
 Every response is stored under the hash of (model, prompt, generation config), so a call is
-never paid twice in quota and a stopped run resumes where it left off.
+never paid twice in quota and a stopped run resumes where it left off. Calls are paced on
+requests per minute and, optionally, on tokens per minute over a sliding 60 s window.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
@@ -61,6 +63,8 @@ class GeminiClient:
         backoff_seconds: float = 20.0,
         post: PostFn = http_post,
         sleep: Callable[[float], None] = time.sleep,
+        tokens_per_minute: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.model = model
         self.api_key = api_key
@@ -70,6 +74,9 @@ class GeminiClient:
         self.backoff_seconds = backoff_seconds
         self.post = post
         self.sleep = sleep
+        self.tokens_per_minute = tokens_per_minute
+        self.clock = clock
+        self.token_window: deque[tuple[float, int]] = deque()
         self.last_call = float("-inf")
         self.calls_made = 0
 
@@ -79,25 +86,44 @@ class GeminiClient:
     def is_cached(self, prompt: str, generation_config: dict) -> bool:
         return self.cache_path(prompt, generation_config).exists()
 
-    def generate(self, prompt: str, generation_config: dict) -> dict:
-        """Return the cached response, or call the API (paced, with retries) and cache it."""
+    def generate(self, prompt: str, generation_config: dict, expected_tokens: int = 0) -> dict:
+        """Return the cached response, or call the API (paced, with retries) and cache it.
+
+        `expected_tokens` (input plus output) is only used for token pacing.
+        """
         path = self.cache_path(prompt, generation_config)
         if path.exists():
             return json.loads(path.read_text(encoding="utf-8"))
         body = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": generation_config}
+        self._wait_for_tokens(expected_tokens)
         response = self._post_with_retries(body)
+        used = response.get("usageMetadata", {}).get("totalTokenCount", expected_tokens)
+        self.token_window.append((self.clock(), int(used)))
         path.parent.mkdir(parents=True, exist_ok=True)
         record = {"model": self.model, "prompt": prompt, "response": response}
         path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
         return record
 
+    def _wait_for_tokens(self, expected: int) -> None:
+        """Sleep until the tokens used in the last 60 s leave room for `expected` more."""
+        if self.tokens_per_minute is None:
+            return
+        while True:
+            now = self.clock()
+            while self.token_window and self.token_window[0][0] <= now - 60.0:
+                self.token_window.popleft()
+            used = sum(t for _, t in self.token_window)
+            if not self.token_window or used + expected <= self.tokens_per_minute:
+                return
+            self.sleep(self.token_window[0][0] + 60.0 - now)
+
     def _post_with_retries(self, body: dict) -> dict:
         url = API_URL.format(model=self.model)
         for attempt in range(self.max_retries + 1):
-            wait = self.last_call + self.min_interval - time.monotonic()
+            wait = self.last_call + self.min_interval - self.clock()
             if wait > 0:
                 self.sleep(wait)
-            self.last_call = time.monotonic()
+            self.last_call = self.clock()
             self.calls_made += 1
             try:
                 return self.post(url, body, self.api_key)
