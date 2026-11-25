@@ -1,0 +1,8 @@
+# Hybrid baseline (D14): reciprocal rank fusion of BM25 with stemming and dense e5, k fixed to 60.
+name: hybrid
+seed: 42
+method: hybrid
+fuse: [bm25_stem, dense_e5]
+depth: 100
+rrf_k: 60
+top_k: 100

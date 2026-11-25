@@ -1,0 +1,14 @@
+# Dense baseline (D3): multilingual-e5-base, pinned revision, exact dot-product search (D14).
+name: dense_e5
+seed: 42
+method: dense
+model: intfloat/multilingual-e5-base
+revision: d128750597153bb5987e10b1c3493a34e5a4502a
+query_prefix: "query: "
+passage_prefix: "passage: "
+max_seq_length: 512
+batch_size: 32
+device: mps
+top_k: 100
+# Chunks encoded once to measure throughput before encoding the whole corpus.
+benchmark_chunks: 512
