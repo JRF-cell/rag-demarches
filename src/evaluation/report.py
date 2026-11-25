@@ -82,7 +82,8 @@ def bootstrap_lines(root: Path = RESULTS_DIR) -> list[str]:
     lines = [
         "## Paired differences",
         "",
-        f"Paired bootstrap over questions ({config['n_resamples']} resamples, seed {config['seed']}):",
+        f"Paired bootstrap over questions ({config['n_resamples']} resamples, "
+        f"seed {config['seed']}):",
         "mean of B - A with its 95 % percentile interval. `P(B <= A)` is the share of resamples",
         "where B does not beat A. Trap subsets are too small for an interval.",
         "",
