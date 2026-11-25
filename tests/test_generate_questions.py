@@ -153,3 +153,19 @@ def test_plan_prompts_never_uses_excluded_chunks_as_sources():
     plans = plan_prompts(chunks, ["F1", "F2"], config, frozenset({"F1-000", "F2-000"}))
     assert [p["chunk_ids"] for p in plans] == [["F1-001"]]
     assert "F1-000" not in plans[0]["prompt"]
+
+
+def test_client_raises_service_unavailable_on_persistent_503(tmp_path):
+    from src.evaluation.gemini import ServiceUnavailable
+
+    def always_503(url, body, key):
+        raise http_error(503)
+
+    with pytest.raises(ServiceUnavailable):
+        make_client(tmp_path, always_503).generate("p", {})
+
+    def bad_request(url, body, key):
+        raise http_error(400)
+
+    with pytest.raises(RuntimeError, match="HTTP 400"):
+        make_client(tmp_path, bad_request).generate("q", {})

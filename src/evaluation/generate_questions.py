@@ -19,7 +19,12 @@ import pandas as pd
 
 from src.config import load_config, results_dir
 from src.env import load_env
-from src.evaluation.gemini import GeminiClient, QuotaExhausted, response_text
+from src.evaluation.gemini import (
+    GeminiClient,
+    QuotaExhausted,
+    ServiceUnavailable,
+    response_text,
+)
 from src.evaluation.split import CHUNKS, SPLIT, normalize_body
 from src.ingest.explore import describe
 
@@ -236,8 +241,9 @@ def call_missing(plans: list[dict], client: GeminiClient, config: dict) -> None:
     for n, plan in enumerate(todo[:budget], start=1):
         try:
             client.generate(plan["prompt"], gen)
-        except QuotaExhausted:
-            print(f"Quota reached after {n - 1} new responses; rerun later to resume")
+        except (QuotaExhausted, ServiceUnavailable) as err:
+            print(err, flush=True)
+            print(f"Stopped after {n - 1} new responses; rerun later to resume")
             return
         print(f"[{n}/{min(len(todo), budget)}] {plan['fiche_id']}", flush=True)
 

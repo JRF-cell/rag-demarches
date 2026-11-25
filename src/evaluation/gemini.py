@@ -26,6 +26,18 @@ class QuotaExhausted(RuntimeError):
     """Raised when rate-limit errors persist after every retry."""
 
 
+class ServiceUnavailable(RuntimeError):
+    """Raised when server errors (500, 503) persist after every retry; a later run resumes."""
+
+
+def error_detail(err: urllib.error.HTTPError) -> str:
+    """First characters of the error body, which says why the call failed."""
+    try:
+        return " ".join(err.read().decode("utf-8", "replace").split())[:300]
+    except Exception:  # the body is a diagnostic only
+        return ""
+
+
 def cache_key(model: str, prompt: str, generation_config: dict) -> str:
     """Stable hash of everything that determines the response."""
     payload = json.dumps([model, prompt, generation_config], sort_keys=True, ensure_ascii=False)
@@ -128,11 +140,14 @@ class GeminiClient:
             try:
                 return self.post(url, body, self.api_key)
             except urllib.error.HTTPError as err:
-                if err.code not in RETRY_STATUS or attempt == self.max_retries:
+                detail = error_detail(err)
+                if err.code not in RETRY_STATUS:
+                    raise RuntimeError(f"HTTP {err.code}: {detail}") from err
+                if attempt == self.max_retries:
                     if err.code == 429:
-                        raise QuotaExhausted("rate limit still hit after retries") from err
-                    raise
+                        raise QuotaExhausted(f"rate limit still hit: {detail}") from err
+                    raise ServiceUnavailable(f"HTTP {err.code} after retries: {detail}") from err
                 delay = self.backoff_seconds * 2**attempt
-                print(f"HTTP {err.code}, retrying in {delay:.0f} s", flush=True)
+                print(f"HTTP {err.code}, retrying in {delay:.0f} s: {detail}", flush=True)
                 self.sleep(delay)
         raise AssertionError("unreachable")
