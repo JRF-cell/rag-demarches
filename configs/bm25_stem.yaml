@@ -1,0 +1,6 @@
+# Lexical baseline with the French Snowball stemmer (D14). Same BM25 parameters as bm25.
+name: bm25_stem
+seed: 42
+method: bm25
+stem: true
+top_k: 100

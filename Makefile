@@ -47,7 +47,7 @@ format:
 	$(VENV)/bin/ruff format .
 
 eval:
-	@echo "Not implemented yet (EXP=$(EXP))"; exit 1
+	$(PY) -m src.retrieval.run $(EXP)
 
 api:
 	@echo "Not implemented yet"; exit 1
