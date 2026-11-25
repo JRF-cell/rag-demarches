@@ -5,6 +5,10 @@ R@k and MRR@10 are computed on chunks (any relevant chunk counts); sheet-level c
 count a sheet once, at its best rank. Out-of-corpus and vague trap questions have no
 relevant chunk and are scored on refusal in the generation phase.
 
+## Methods
+
+- `hybrid` fuses `bm25_stem` and `dense_e5` by reciprocal rank fusion (k = 60, top 100 of each list).
+
 ## all validated
 
 | method | n | R@5 | R@10 | MRR@10 | sheet R@5 | sheet R@10 | sheet MRR@10 |

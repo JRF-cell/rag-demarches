@@ -9,6 +9,8 @@ import argparse
 import json
 from pathlib import Path
 
+import yaml
+
 from src.config import RESULTS_DIR
 
 EXPERIMENTS = ["bm25", "bm25_stem", "dense_e5", "hybrid"]
@@ -56,6 +58,21 @@ def latency_table(metrics: dict[str, dict]) -> list[str]:
     return lines
 
 
+def method_lines(names: list[str], root: Path = RESULTS_DIR) -> list[str]:
+    """One line per fusion experiment, read from the config copied next to its results."""
+    lines = []
+    for name in names:
+        path = root / name / "config.yaml"
+        config = yaml.safe_load(path.read_text()) if path.exists() else {}
+        if config.get("method") == "hybrid":
+            parts = " and ".join(f"`{p}`" for p in config["fuse"])
+            lines.append(
+                f"- `{name}` fuses {parts} by reciprocal rank fusion "
+                f"(k = {config['rrf_k']}, top {config['depth']} of each list)."
+            )
+    return lines
+
+
 def render(metrics: dict[str, dict], root: Path = RESULTS_DIR) -> str:
     """Full report text."""
     out = [
@@ -67,6 +84,9 @@ def render(metrics: dict[str, dict], root: Path = RESULTS_DIR) -> str:
         "relevant chunk and are scored on refusal in the generation phase.",
         "",
     ]
+    fusion = method_lines(list(metrics), root)
+    if fusion:
+        out += ["## Methods", "", *fusion, ""]
     for subset, label in SUBSET_LABELS.items():
         out += [f"## {label}", "", *subset_table(metrics, subset), ""]
     out += [

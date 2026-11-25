@@ -31,3 +31,13 @@ def test_render_reads_every_number_from_metrics(tmp_path):
     assert "| b | 2 | 0.250 |" in text
     assert "| a | 1.5 | 2.0 | 10 |" in text
     assert "Dense encoding" not in text
+
+
+def test_render_names_the_fused_runs_from_the_copied_config(tmp_path):
+    (tmp_path / "h").mkdir()
+    (tmp_path / "h" / "config.yaml").write_text(
+        "name: h\nmethod: hybrid\nfuse: [bm25_stem, dense_e5]\nrrf_k: 60\ndepth: 100\n"
+    )
+    text = render({"h": metrics(0.5)}, root=tmp_path)
+    assert "`h` fuses `bm25_stem` and `dense_e5`" in text
+    assert "k = 60, top 100" in text
