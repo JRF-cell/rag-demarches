@@ -21,9 +21,14 @@ overlap_drop: 0.7
 # The probe call to gemma-4-31b-it (one prompt of 4 chunks, cache/llm) measured 4.01 chars per
 # prompt token, 219 answer tokens (55 per question) and 824 thinking tokens (206 per question),
 # which also count toward tokens per minute. One call only: rough figures.
+# A second probe on the same prompt with thinking_level minimal returned an empty thought part,
+# no thinking tokens and 213 answer tokens (53 per question); 55 is kept as the upper value.
 chars_per_token: 4.0
 output_tokens_per_question: 55
-thinking_tokens_per_question: 206
+thinking_tokens_per_question: 0
 # Set to false if the probe call shows the model rejects these generation options.
 send_seed: true
 json_mode: true
+# Thinking level sent to the model (Gemma 4 documents "minimal" as off, "high" as on).
+# Unset: the model default, which thinks. Kept only if a probe shows it is accepted.
+thinking_level: minimal
