@@ -32,3 +32,7 @@ json_mode: true
 # Thinking level sent to the model (Gemma 4 documents "minimal" as off, "high" as on).
 # Unset: the model default, which thinks. Kept only if a probe shows it is accepted.
 thinking_level: minimal
+# Gemma 4 on the free tier often answers 503 under load: after the client's own retries,
+# wait this long and resume, at most max_resumes times (48 x 15 min = 12 h).
+resume_wait_minutes: 15
+max_resumes: 48

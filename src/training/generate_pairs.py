@@ -12,7 +12,9 @@ import argparse
 import json
 import os
 import re
+import time
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -214,8 +216,12 @@ def build_pairs(
     return pairs, stats
 
 
-def call_missing(plans: list[dict], client: GeminiClient, config: dict) -> None:
-    """Query the API for uncached prompts, up to the call budget, stopping on quota errors."""
+def call_missing(plans: list[dict], client: GeminiClient, config: dict) -> str:
+    """Query the API for uncached prompts, up to the call budget.
+
+    Returns "done", "quota" (rate-limit errors persisted) or "unavailable" (server errors
+    persisted); responses obtained before an error stay cached.
+    """
     gen = generation_config(config)
     todo = [p for p in plans if not client.is_cached(p["prompt"], gen)]
     budget = min(len(todo), config["max_calls_per_run"], config["requests_per_day"])
@@ -224,10 +230,33 @@ def call_missing(plans: list[dict], client: GeminiClient, config: dict) -> None:
             client.generate(plan["prompt"], gen, expected_tokens(plan, config))
         except (QuotaExhausted, ServiceUnavailable) as err:
             print(err, flush=True)
-            print(f"Stopped after {n - 1} new responses; rerun later to resume", flush=True)
-            return
+            print(f"Stopped after {n - 1} new responses", flush=True)
+            return "quota" if isinstance(err, QuotaExhausted) else "unavailable"
         if n % 10 == 0 or n == budget:
             print(f"[{n}/{budget}] {plan['fiche_id']}", flush=True)
+    return "done"
+
+
+def call_with_resumes(
+    plans: list[dict],
+    client: GeminiClient,
+    config: dict,
+    sleep: Callable[[float], None] = time.sleep,
+) -> str:
+    """Rerun `call_missing` after a pause while the server stays unavailable.
+
+    Stops on "done", on "quota" (no resume, the daily cap may be reached) or after
+    `max_resumes` pauses of `resume_wait_minutes`.
+    """
+    resumes = config.get("max_resumes", 0)
+    for attempt in range(resumes + 1):
+        status = call_missing(plans, client, config)
+        if status != "unavailable" or attempt == resumes:
+            return status
+        wait = config["resume_wait_minutes"]
+        print(f"Server unavailable; resume {attempt + 1}/{resumes} in {wait} min", flush=True)
+        sleep(wait * 60)
+    return status
 
 
 def main() -> None:
@@ -263,7 +292,7 @@ def main() -> None:
     if args.call:
         if not api_key:
             raise SystemExit("GEMINI_API_KEY is missing from the environment or .env")
-        call_missing(plans, client, config)
+        print(f"Call status: {call_with_resumes(plans, client, config)}", flush=True)
     pairs, stats = build_pairs(plans, client, chunks, config)
     if not pairs:
         print("No cached response yet; nothing written")

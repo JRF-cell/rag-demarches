@@ -2,9 +2,10 @@ import json
 
 import pandas as pd
 
-from src.evaluation.gemini import GeminiClient
+from src.evaluation.gemini import GeminiClient, ServiceUnavailable
 from src.training.generate_pairs import (
     build_pairs,
+    call_with_resumes,
     generation_config,
     parse_response,
     plan_prompts,
@@ -88,3 +89,43 @@ def test_generation_config_sets_thinking_level_only_when_given():
     assert "thinkingConfig" not in generation_config(CONFIG)
     gen = generation_config({**CONFIG, "thinking_level": "minimal"})
     assert gen["thinkingConfig"] == {"thinkingLevel": "minimal"}
+
+
+class FlakyClient:
+    """Fails with a server error on the first `failures` calls, then answers."""
+
+    def __init__(self, failures: int):
+        self.failures, self.cache = failures, set()
+
+    def is_cached(self, prompt, gen):
+        return prompt in self.cache
+
+    def generate(self, prompt, gen, expected=0):
+        if self.failures:
+            self.failures -= 1
+            raise ServiceUnavailable("503")
+        self.cache.add(prompt)
+
+
+RESUME_CONFIG = {
+    **CONFIG,
+    "max_calls_per_run": 10,
+    "requests_per_day": 10,
+    "chars_per_token": 4.0,
+    "output_tokens_per_question": 50,
+    "resume_wait_minutes": 15,
+}
+
+
+def test_call_with_resumes_waits_then_finishes():
+    plans = plan_prompts(chunks_frame({"F1": 2, "F2": 2}), per_call=5)
+    client, waits = FlakyClient(failures=2), []
+    status = call_with_resumes(plans, client, {**RESUME_CONFIG, "max_resumes": 3}, waits.append)
+    assert status == "done" and waits == [900, 900] and len(client.cache) == 2
+
+
+def test_call_with_resumes_gives_up_after_max_resumes():
+    plans = plan_prompts(chunks_frame({"F1": 2}), per_call=5)
+    client, waits = FlakyClient(failures=5), []
+    status = call_with_resumes(plans, client, {**RESUME_CONFIG, "max_resumes": 2}, waits.append)
+    assert status == "unavailable" and waits == [900, 900] and not client.cache
