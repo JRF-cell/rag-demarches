@@ -236,10 +236,12 @@ Retrieval metrics on trap questions apply to the categories that have relevant c
 - One question per chunk, written by `gemma-4-31b-it`, up to five chunks of the same sheet per call. Gemma belongs to a different family from the model that wrote the test questions (D9), so the fine-tuned model cannot learn the style of the test questions.
 - A question is dropped when at least 70 % of its content words appear in its chunk (same measure as D9), and duplicate questions are dropped.
 - Calls are paced on tokens per minute as well as requests per minute, cached on disk and resumable. The number of calls and tokens is estimated with the real prompts and approved before the run.
+- Thinking is turned off (`thinking_level: minimal`). By default the model writes a reasoning part before its answer; those tokens count toward the per-minute limit and lengthen the run accordingly. A probe on the same prompt with thinking off returned an empty reasoning part and no thinking tokens; the resulting estimate is in `results/pairs/estimate.json`.
 
 **Rejected options.**
 - Every eligible chunk: about twice the generation time for a first run; the cache allows extending the set later without paying twice.
 - 5 000 chunks: thinner coverage of the sheets.
+- Keeping thinking on: on the probe it phrased the questions slightly further from the text, but writing one question per extract needs little reasoning, and the overlap filter already drops questions too close to their chunk.
 
 **Consequences.**
 - A random sample of generated pairs is read by hand before training.

@@ -230,3 +230,4 @@ models/
 
 # LLM response cache
 cache/
+logs/
