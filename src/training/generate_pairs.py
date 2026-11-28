@@ -107,6 +107,8 @@ def generation_config(config: dict) -> dict:
         gen["seed"] = config["seed"]
     if config.get("json_mode", True):
         gen["responseMimeType"] = "application/json"
+    if config.get("thinking_level"):
+        gen["thinkingConfig"] = {"thinkingLevel": config["thinking_level"]}
     return gen
 
 

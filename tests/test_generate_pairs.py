@@ -82,3 +82,9 @@ def test_build_pairs_drops_overlap_and_duplicates_and_marks_dev(tmp_path, monkey
     assert [p["chunk_id"] for p in pairs] == ["F1-001"]
     assert pairs[0]["side"] == "dev"
     assert stats["dropped"]["high_overlap"] == 1 and stats["dropped"]["duplicate_question"] == 1
+
+
+def test_generation_config_sets_thinking_level_only_when_given():
+    assert "thinkingConfig" not in generation_config(CONFIG)
+    gen = generation_config({**CONFIG, "thinking_level": "minimal"})
+    assert gen["thinkingConfig"] == {"thinkingLevel": "minimal"}
