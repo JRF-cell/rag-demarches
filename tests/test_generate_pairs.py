@@ -44,14 +44,16 @@ def test_sample_covers_every_sheet_then_fills_at_random():
     assert set(sample_chunks(eligible, 2, seed=0)["fiche_id"]) < {"F1", "F2", "F3"}
 
 
-def test_plan_groups_chunks_of_one_sheet_per_call():
-    plans = plan_prompts(chunks_frame({"F1": 7, "F2": 2}), per_call=5)
-    assert [(p["fiche_id"], len(p["chunk_ids"])) for p in plans] == [
-        ("F1", 5),
-        ("F1", 2),
-        ("F2", 2),
+def test_plan_packs_chunks_of_several_sheets_in_sheet_order():
+    plans = plan_prompts(chunks_frame({"F2": 2, "F1": 7}), per_call=5)
+    assert [p["chunk_ids"] for p in plans] == [
+        ["F1-000", "F1-001", "F1-002", "F1-003", "F1-004"],
+        ["F1-005", "F1-006", "F2-000", "F2-001"],
     ]
-    assert "[F1-000] texte F1 0" in plans[0]["prompt"] and "Titre F1" in plans[0]["prompt"]
+    assert plans[1]["fiche_ids"] == ["F1", "F1", "F2", "F2"]
+    prompt = plans[1]["prompt"]
+    assert "[F1-005] Fiche : Titre F1\ntexte F1 5" in prompt
+    assert "[F2-000] Fiche : Titre F2\ntexte F2 0" in prompt
 
 
 def test_parse_response_strips_fences_and_keeps_one_question_per_chunk():
@@ -118,7 +120,7 @@ RESUME_CONFIG = {
 
 
 def test_call_with_resumes_waits_then_finishes():
-    plans = plan_prompts(chunks_frame({"F1": 2, "F2": 2}), per_call=5)
+    plans = plan_prompts(chunks_frame({"F1": 2, "F2": 2}), per_call=2)
     client, waits = FlakyClient(failures=2), []
     status = call_with_resumes(plans, client, {**RESUME_CONFIG, "max_resumes": 3}, waits.append)
     assert status == "done" and waits == [900, 900] and len(client.cache) == 2

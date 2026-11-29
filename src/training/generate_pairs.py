@@ -37,19 +37,19 @@ PAIRS = Path("data/pairs/pairs.jsonl")
 TRAPS = Path("eval/questions_pieges.jsonl")
 
 PROMPT = """Tu prépares des données d'entraînement pour un moteur de recherche sur les démarches \
-administratives françaises. Voici des extraits d'une fiche de Service-Public.fr, chacun précédé \
-de son identifiant entre crochets.
+administratives françaises. Voici des extraits de fiches de Service-Public.fr. Chaque extrait est \
+précédé de son identifiant entre crochets et du titre de sa fiche ; deux extraits voisins peuvent \
+venir de fiches différentes.
 
 Pour chaque extrait, écris une question qu'un particulier pourrait poser et dont la réponse se \
 trouve dans cet extrait :
 - formule la question avec tes propres mots, comme un usager qui ne connaît pas le vocabulaire \
 administratif ; ne recopie pas les phrases de l'extrait ;
-- la question doit se comprendre seule, sans voir la fiche : nomme la démarche ou la situation.
+- la question doit se comprendre seule, sans voir la fiche : nomme la démarche ou la situation ;
+- chaque question porte sur un seul extrait et ne mélange pas les fiches.
 
 Réponds uniquement par un tableau JSON avec exactement une question par extrait, de la forme :
 [{{"chunk_id": "...", "question": "..."}}]
-
-Fiche : {title}
 
 Extraits :
 {excerpts}"""
@@ -91,15 +91,24 @@ def sample_chunks(eligible: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
 
 
 def plan_prompts(sampled: pd.DataFrame, per_call: int) -> list[dict]:
-    """Prompts of up to `per_call` chunks of the same sheet, in document order."""
+    """Prompts of `per_call` chunks in sheet then document order, so one call can span sheets.
+
+    Each excerpt carries the title of its sheet; the chunks of a sheet stay next to each other.
+    """
+    ordered = sampled.sort_values(["fiche_id", "chunk_id"], kind="stable")
     plans = []
-    for fid, group in sampled.groupby("fiche_id", sort=True):
-        group = group.sort_values("chunk_id")
-        for start in range(0, len(group), per_call):
-            part = group.iloc[start : start + per_call]
-            excerpts = "\n\n".join(f"[{c.chunk_id}] {c.text}" for c in part.itertuples())
-            prompt = PROMPT.format(title=part["title"].iloc[0], excerpts=excerpts)
-            plans.append({"fiche_id": fid, "chunk_ids": list(part["chunk_id"]), "prompt": prompt})
+    for start in range(0, len(ordered), per_call):
+        part = ordered.iloc[start : start + per_call]
+        excerpts = "\n\n".join(
+            f"[{c.chunk_id}] Fiche : {c.title}\n{c.text}" for c in part.itertuples()
+        )
+        plans.append(
+            {
+                "chunk_ids": list(part["chunk_id"]),
+                "fiche_ids": list(part["fiche_id"]),
+                "prompt": PROMPT.format(excerpts=excerpts),
+            }
+        )
     return plans
 
 
@@ -190,11 +199,12 @@ def build_pairs(
                 dropped["duplicate_question"] += 1
             else:
                 seen.add(key)
+                fiche = info.loc[item["chunk_id"], "fiche_id"]
                 pairs.append(
                     {
                         "chunk_id": item["chunk_id"],
-                        "fiche_id": plan["fiche_id"],
-                        "side": "dev" if plan["fiche_id"] in dev else "train",
+                        "fiche_id": fiche,
+                        "side": "dev" if fiche in dev else "train",
                         "question": item["question"],
                         "word_overlap": round(overlap, 3),
                         "model": config["model"],
@@ -233,7 +243,7 @@ def call_missing(plans: list[dict], client: GeminiClient, config: dict) -> str:
             print(f"Stopped after {n - 1} new responses", flush=True)
             return "quota" if isinstance(err, QuotaExhausted) else "unavailable"
         if n % 10 == 0 or n == budget:
-            print(f"[{n}/{budget}] {plan['fiche_id']}", flush=True)
+            print(f"[{n}/{budget}] {plan['chunk_ids'][0]}", flush=True)
     return "done"
 
 
