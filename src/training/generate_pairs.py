@@ -27,7 +27,6 @@ from src.evaluation.gemini import (
     QuotaExhausted,
     ServiceUnavailable,
     response_text,
-    usage_counts,
 )
 from src.evaluation.generate_questions import CACHE_DIR, EXCLUDED, parse_questions, word_overlap
 from src.evaluation.split import CHUNKS, SPLIT, normalize_body
@@ -105,14 +104,6 @@ def plan_prompts(sampled: pd.DataFrame, per_call: int) -> list[dict]:
 
 
 def generation_config(config: dict) -> dict:
-    """Generation options in the format of the provider named in the config."""
-    if config.get("provider", "gemini") == "mistral":
-        gen = {"temperature": config["temperature"]}
-        if config.get("send_seed", True):
-            gen["random_seed"] = config["seed"]
-        if config.get("json_mode", True):
-            gen["response_format"] = {"type": "json_object"}
-        return gen
     gen = {"temperature": config["temperature"]}
     if config.get("send_seed", True):
         gen["seed"] = config["seed"]
@@ -159,19 +150,8 @@ def estimate(plans: list[dict], client: GeminiClient, config: dict) -> dict:
 
 
 def parse_response(text: str, allowed: set[str]) -> tuple[list[dict], Counter]:
-    """Questions of one response, at most one per chunk.
-
-    Code fences and an object wrapping the array (`{"questions": [...]}`) are tolerated.
-    """
-    text = FENCE.sub("", text.strip())
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        data = None
-    lists = [v for v in data.values() if isinstance(v, list)] if isinstance(data, dict) else []
-    if len(lists) == 1:  # JSON object mode may wrap the array in an object
-        text = json.dumps(lists[0])
-    items, dropped = parse_questions(text, allowed)
+    """Questions of one response, at most one per chunk; code fences are tolerated."""
+    items, dropped = parse_questions(FENCE.sub("", text.strip()), allowed)
     seen: set[str] = set()
     kept = []
     for item in items:
@@ -197,7 +177,7 @@ def build_pairs(
             missing += 1
             continue
         record = client.generate(plan["prompt"], gen)
-        usage.update(usage_counts(record["response"]))
+        usage.update(record["response"].get("usageMetadata", {}))
         items, bad = parse_response(response_text(record["response"]), set(plan["chunk_ids"]))
         dropped.update(bad)
         dropped["no_question_for_chunk"] += len(plan["chunk_ids"]) - len(items)
@@ -296,16 +276,13 @@ def main() -> None:
     plans = plan_prompts(
         sample_chunks(eligible, config["n_chunks"], config["seed"]), config["chunks_per_call"]
     )
-    provider = config.get("provider", "gemini")
-    key_name = "MISTRAL_API_KEY" if provider == "mistral" else "GEMINI_API_KEY"
-    api_key = os.environ.get(key_name, "")
+    api_key = os.environ.get("GEMINI_API_KEY", "")
     client = GeminiClient(
         config["model"],
         api_key,
         CACHE_DIR,
         config["requests_per_minute"],
         tokens_per_minute=config["tokens_per_minute"],
-        provider=provider,
     )
     out = results_dir(config, args.config)
     est = {"eligible_chunks": len(eligible), "eligible_sheets": int(eligible["fiche_id"].nunique())}
@@ -314,7 +291,7 @@ def main() -> None:
     print(json.dumps(est, indent=2))
     if args.call:
         if not api_key:
-            raise SystemExit(f"{key_name} is missing from the environment or .env")
+            raise SystemExit("GEMINI_API_KEY is missing from the environment or .env")
         print(f"Call status: {call_with_resumes(plans, client, config)}", flush=True)
     pairs, stats = build_pairs(plans, client, chunks, config)
     if not pairs:
