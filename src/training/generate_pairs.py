@@ -106,10 +106,10 @@ def plan_prompts(sampled: pd.DataFrame, per_call: int) -> list[dict]:
 
 def generation_config(config: dict) -> dict:
     """Generation options in the format of the provider named in the config."""
-    if config.get("provider", "gemini") == "chat":
+    if config.get("provider", "gemini") == "mistral":
         gen = {"temperature": config["temperature"]}
         if config.get("send_seed", True):
-            gen["seed"] = config["seed"]
+            gen["random_seed"] = config["seed"]
         if config.get("json_mode", True):
             gen["response_format"] = {"type": "json_object"}
         return gen
@@ -297,7 +297,7 @@ def main() -> None:
         sample_chunks(eligible, config["n_chunks"], config["seed"]), config["chunks_per_call"]
     )
     provider = config.get("provider", "gemini")
-    key_name = config.get("api_key_env", "GEMINI_API_KEY")
+    key_name = "MISTRAL_API_KEY" if provider == "mistral" else "GEMINI_API_KEY"
     api_key = os.environ.get(key_name, "")
     client = GeminiClient(
         config["model"],
@@ -306,7 +306,6 @@ def main() -> None:
         config["requests_per_minute"],
         tokens_per_minute=config["tokens_per_minute"],
         provider=provider,
-        api_url=config.get("api_url"),
     )
     out = results_dir(config, args.config)
     est = {"eligible_chunks": len(eligible), "eligible_sheets": int(eligible["fiche_id"].nunique())}

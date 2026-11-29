@@ -1,7 +1,5 @@
-"""LLM API calls with a disk cache, request pacing and backoff on rate-limit errors.
-
-Two request formats: the Gemini API (`provider="gemini"`) and OpenAI-compatible chat
-completions (`provider="chat"`, with the endpoint given as `api_url`).
+"""LLM API calls (Gemini API, or Mistral with `provider="mistral"`) with a disk cache, request
+pacing and backoff on rate-limit errors.
 
 Every response is stored under the hash of (model, prompt, generation config), so a call is
 never paid twice in quota and a stopped run resumes where it left off. Calls are paced on
@@ -21,6 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
 RETRY_STATUS = {429, 500, 503}
 
 PostFn = Callable[[str, dict, str], dict]
@@ -60,8 +59,8 @@ def http_post(url: str, body: dict, api_key: str) -> dict:
         return json.loads(response.read())
 
 
-def bearer_post(url: str, body: dict, api_key: str) -> dict:
-    """POST a JSON body with a bearer token (chat APIs) and return the decoded JSON response."""
+def mistral_post(url: str, body: dict, api_key: str) -> dict:
+    """POST a JSON body to the Mistral API and return the decoded JSON response."""
     request = urllib.request.Request(
         url,
         data=json.dumps(body).encode("utf-8"),
@@ -74,7 +73,7 @@ def bearer_post(url: str, body: dict, api_key: str) -> dict:
 
 def request_body(provider: str, model: str, prompt: str, generation_config: dict) -> dict:
     """Request body of one single-turn prompt, in the format of the provider."""
-    if provider == "chat":
+    if provider == "mistral":
         return {"model": model, "messages": [{"role": "user", "content": prompt}]} | (
             generation_config
         )
@@ -82,7 +81,7 @@ def request_body(provider: str, model: str, prompt: str, generation_config: dict
 
 
 def usage_counts(response: dict) -> dict:
-    """Token counts reported by the provider (`usageMetadata` for Gemini, `usage` for chat APIs)."""
+    """Token counts reported by the provider (`usageMetadata` for Gemini, `usage` for Mistral)."""
     return response.get("usageMetadata") or response.get("usage") or {}
 
 
@@ -118,13 +117,9 @@ class GeminiClient:
         tokens_per_minute: float | None = None,
         clock: Callable[[], float] = time.monotonic,
         provider: str = "gemini",
-        api_url: str | None = None,
     ) -> None:
-        if provider not in ("gemini", "chat"):
+        if provider not in ("gemini", "mistral"):
             raise ValueError(f"unknown provider {provider!r}")
-        if provider == "chat" and not api_url:
-            raise ValueError("a chat provider needs api_url")
-        self.api_url = api_url or API_URL.format(model=model)
         self.provider = provider
         self.model = model
         self.api_key = api_key
@@ -132,7 +127,7 @@ class GeminiClient:
         self.min_interval = 60.0 / requests_per_minute
         self.max_retries = max_retries
         self.backoff_seconds = backoff_seconds
-        self.post = post or (bearer_post if provider == "chat" else http_post)
+        self.post = post or (mistral_post if provider == "mistral" else http_post)
         self.sleep = sleep
         self.tokens_per_minute = tokens_per_minute
         self.clock = clock
@@ -178,7 +173,7 @@ class GeminiClient:
             self.sleep(self.token_window[0][0] + 60.0 - now)
 
     def _post_with_retries(self, body: dict) -> dict:
-        url = self.api_url
+        url = MISTRAL_URL if self.provider == "mistral" else API_URL.format(model=self.model)
         for attempt in range(self.max_retries + 1):
             wait = self.last_call + self.min_interval - self.clock()
             if wait > 0:

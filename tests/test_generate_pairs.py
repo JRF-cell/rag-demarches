@@ -131,11 +131,11 @@ def test_call_with_resumes_gives_up_after_max_resumes():
     assert status == "unavailable" and waits == [900, 900] and not client.cache
 
 
-def test_chat_generation_config_and_wrapped_array():
-    gen = generation_config({**CONFIG, "provider": "chat", "thinking_level": "minimal"})
+def test_mistral_generation_config_and_wrapped_array():
+    gen = generation_config({**CONFIG, "provider": "mistral", "thinking_level": "minimal"})
     assert gen == {
         "temperature": 0.7,
-        "seed": 0,
+        "random_seed": 0,
         "response_format": {"type": "json_object"},
     }
     text = json.dumps({"questions": [{"chunk_id": "F1-000", "question": "A ?"}]})
@@ -143,7 +143,7 @@ def test_chat_generation_config_and_wrapped_array():
     assert [i["question"] for i in items] == ["A ?"]
 
 
-def test_chat_client_sends_chat_body_and_reads_choice(tmp_path):
+def test_mistral_client_sends_chat_body_and_reads_choice(tmp_path):
     sent = []
 
     def post(url, body, key):
@@ -154,19 +154,12 @@ def test_chat_client_sends_chat_body_and_reads_choice(tmp_path):
         }
 
     client = GeminiClient(
-        "vendor/model-x",
-        "k",
-        tmp_path,
-        60.0,
-        post=post,
-        sleep=lambda s: None,
-        provider="chat",
-        api_url="https://example.test/v1/chat/completions",
+        "mistral-x", "k", tmp_path, 60.0, post=post, sleep=lambda s: None, provider="mistral"
     )
     record = client.generate("prompt", {"temperature": 0.7})
     url, body = sent[0]
-    assert url == "https://example.test/v1/chat/completions"
-    assert body["model"] == "vendor/model-x" and body["messages"][0]["content"] == "prompt"
+    assert url.startswith("https://api.mistral.ai/")
+    assert body["model"] == "mistral-x" and body["messages"][0]["content"] == "prompt"
     assert body["temperature"] == 0.7
     assert response_text(record["response"]).startswith("[")
     assert client.token_window[-1][1] == 15
