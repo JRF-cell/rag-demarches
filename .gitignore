@@ -231,3 +231,6 @@ models/
 # LLM response cache
 cache/
 logs/
+
+# macOS
+.DS_Store
