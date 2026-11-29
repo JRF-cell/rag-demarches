@@ -227,7 +227,7 @@ Retrieval metrics on trap questions apply to the categories that have relevant c
 ## D16. Fine-tuning pairs
 
 - **Date:** 2026-11-25
-- **Status:** accepted
+- **Status:** accepted; generator and prompt superseded by D18
 
 **Context.** Fine-tuning needs (question, chunk) pairs drawn from train sheets only. After removing the target sheets of trap questions (D12), conditional chunks (D11), chunks under 40 words, chunks whose text also appears in a test sheet, and duplicate texts, 20 451 chunks of 2 254 train sheets remain. The free tier of `gemma-4-31b-it` allows 30 requests and 16 000 tokens per minute and 14 400 requests per day; tokens per minute is the binding limit.
 
@@ -246,6 +246,28 @@ Retrieval metrics on trap questions apply to the categories that have relevant c
 **Consequences.**
 - A random sample of generated pairs is read by hand before training.
 - Pairs are versioned (`data/pairs/`) so that training can be reproduced without calling the API.
+
+## D18. Pair generator: Gemini 3.1 Flash-Lite
+
+- **Date:** 2026-11-29
+- **Status:** accepted; supersedes the generator and prompt of D16
+
+**Context.** On the free tier, `gemma-4-31b-it` answered mostly HTTP 503 ("high demand") over two days, and a probe of `gemma-4-26b-a4b-it` also hit it. Other free APIs were tried: Mistral now requires a payment method for API access on its free plan, and the models reachable on NVIDIA NIM were either too slow, unavailable for the account, or wrote questions that do not name the procedure. Among the Gemini models of the free tier (limits in `configs/pairs.yaml`), only the Flash-Lite models allow enough requests per day, and `gemini-3.5-flash-lite` wrote the test questions (D9).
+
+**Decision.**
+- `gemini-3.1-flash-lite` writes the pairs, with thinking set to minimal. It is an earlier generation than the model of the test questions, but of the same family.
+- Ten chunks per call, taken in sheet then document order, so that one call can span several sheets (prompt v2: each excerpt carries the title of its sheet). The daily request cap is the binding limit, and one sheet per call cannot go below one call per sheet.
+- The rest of D16 is unchanged: same 10 000 chunks, overlap and duplicate filters, cache, pacing and dev sheets. Runs stop below the daily cap and resume the next day from the cache.
+
+**Rejected options.**
+- Waiting for Gemma 4: no way to know when the service would answer again.
+- Gemini Flash models other than Flash-Lite: too few requests per day on the free tier.
+- `gemini-3.5-flash-lite`: the very model of the test questions.
+- Five or ten chunks of a single sheet per call: about two to three times more calls, so days more of quota (`results/pairs/estimate.json` gives the planned calls).
+
+**Consequences.**
+- Training questions and test questions now come from the same model family. The fine-tuned model may learn how Gemini phrases questions, so a gain measured on Gemini-written test questions may be partly a style effect. The questions written by hand (colloquial and false-premise traps, D12) are not affected, but too few to measure that effect; this limit is stated next to the fine-tuning results.
+- A probe call checks that questions name their procedure and do not mix sheets before the full run.
 
 ## D17. Development set for fine-tuning
 
