@@ -8,6 +8,7 @@ requests per minute and, optionally, on tokens per minute over a sliding 60 s wi
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import time
 import urllib.error
@@ -27,7 +28,7 @@ class QuotaExhausted(RuntimeError):
 
 
 class ServiceUnavailable(RuntimeError):
-    """Raised when server errors (500, 503) persist after every retry; a later run resumes."""
+    """Raised when server or network errors persist after every retry; a later run resumes."""
 
 
 def error_detail(err: urllib.error.HTTPError) -> str:
@@ -149,5 +150,12 @@ class GeminiClient:
                     raise ServiceUnavailable(f"HTTP {err.code} after retries: {detail}") from err
                 delay = self.backoff_seconds * 2**attempt
                 print(f"HTTP {err.code}, retrying in {delay:.0f} s: {detail}", flush=True)
+                self.sleep(delay)
+            except (OSError, http.client.HTTPException) as err:
+                # dropped connections and timeouts: same handling as a server error
+                if attempt == self.max_retries:
+                    raise ServiceUnavailable(f"network error after retries: {err!r}") from err
+                delay = self.backoff_seconds * 2**attempt
+                print(f"Network error, retrying in {delay:.0f} s: {err!r}", flush=True)
                 self.sleep(delay)
         raise AssertionError("unreachable")

@@ -180,3 +180,26 @@ def test_response_text_skips_thinking_parts():
         ]
     }
     assert response_text(response) == "[]"
+
+
+def test_client_retries_dropped_connections_then_raises_service_unavailable(tmp_path):
+    import http.client
+
+    from src.evaluation.gemini import ServiceUnavailable
+
+    calls = []
+
+    def drops_once(url, body, key):
+        calls.append(url)
+        if len(calls) == 1:
+            raise http.client.RemoteDisconnected("closed")
+        return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
+
+    make_client(tmp_path, drops_once).generate("p", {})
+    assert len(calls) == 2
+
+    def always_timeout(url, body, key):
+        raise TimeoutError("timed out")
+
+    with pytest.raises(ServiceUnavailable, match="network error"):
+        make_client(tmp_path, always_timeout).generate("q", {})
