@@ -1,34 +1,35 @@
-# Fine-tuning pairs from train sheets (D16), written by Gemma 4 31B on the free tier.
+# Fine-tuning pairs from train sheets (D16), written by Gemini 3.1 Flash-Lite on the free tier.
 name: pairs
 seed: 42
-# Exact id from the models.list endpoint.
-model: gemma-4-31b-it
-# Free tier shown in AI Studio: 30 RPM, 16K TPM, 14.4K RPD. Margins below the limits.
-requests_per_minute: 25
-tokens_per_minute: 14000
-requests_per_day: 14400
-max_calls_per_run: 3100
+# Exact id from the models.list endpoint. Gemma 4 (D16, first choice) answered mostly HTTP 503
+# on the free tier; the other free Gemini models are capped at 20 requests per day.
+model: gemini-3.1-flash-lite
+# Free tier shown in AI Studio: 15 RPM, 250K TPM, 500 RPD. Margins below the limits; one run
+# stops after max_calls_per_run calls so that retries stay within the daily cap.
+requests_per_minute: 12
+tokens_per_minute: 200000
+requests_per_day: 500
+max_calls_per_run: 450
 n_chunks: 10000
-chunks_per_call: 5
+# Ten chunks per call, possibly from several sheets (prompt v2), to cut the number of calls.
+chunks_per_call: 10
 min_chunk_words: 40
 temperature: 0.7
-prompt_version: v1
+prompt_version: v2
 # A question sharing this share of content words with its chunk is dropped (same measure as D9).
 overlap_drop: 0.7
 # Estimates for the dry run and pacing: 4.07 chars per token was measured on the phase 2
-# prompts (results/questions/generation_stats.json); 92 output tokens per question is the
-# phase 2 average, which also included a short answer, so it is an upper bound here.
-# The probe call to gemma-4-31b-it (one prompt of 4 chunks, cache/llm) measured 4.01 chars per
-# prompt token, 219 answer tokens (55 per question) and 824 thinking tokens (206 per question),
-# which also count toward tokens per minute. One call only: rough figures.
-# A second probe on the same prompt with thinking_level minimal returned an empty thought part,
-# no thinking tokens and 213 answer tokens (53 per question); 55 is kept as the upper value.
+# prompts (results/questions/generation_stats.json); about 55 answer tokens per question was
+# measured on the Gemma probes (cache/llm). To be checked on the probe call of this model.
 chars_per_token: 4.0
 output_tokens_per_question: 55
 thinking_tokens_per_question: 0
 # Set to false if the probe call shows the model rejects these generation options.
 send_seed: true
 json_mode: true
-# Thinking level sent to the model (Gemma 4 documents "minimal" as off, "high" as on).
-# Unset: the model default, which thinks. Kept only if a probe shows it is accepted.
+# Thinking level sent to the model; "minimal" keeps thinking as low as the model allows.
 thinking_level: minimal
+# After the client's own retries on server or network errors, wait this long and resume,
+# at most max_resumes times (48 x 15 min = 12 h).
+resume_wait_minutes: 15
+max_resumes: 48

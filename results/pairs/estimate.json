@@ -1,19 +1,19 @@
 {
   "eligible_chunks": 20451,
   "eligible_sheets": 2254,
-  "model": "gemma-4-31b-it",
-  "prompts": 3084,
+  "model": "gemini-3.1-flash-lite",
+  "prompts": 1000,
   "chunks": 10000,
   "cached": 1,
-  "calls_to_make": 3083,
-  "calls_this_run": 3083,
-  "estimated_tokens_per_call": 1224,
-  "estimated_total_tokens": 3775017,
-  "paced_calls_per_minute": 11.4,
-  "estimated_hours": 4.49,
+  "calls_to_make": 999,
+  "calls_this_run": 450,
+  "estimated_tokens_per_call": 3545,
+  "estimated_total_tokens": 3541458,
+  "paced_calls_per_minute": 12,
+  "estimated_hours": 1.39,
   "limits": {
-    "requests_per_minute": 25,
-    "tokens_per_minute": 14000,
-    "requests_per_day": 14400
+    "requests_per_minute": 12,
+    "tokens_per_minute": 200000,
+    "requests_per_day": 500
   }
 }
