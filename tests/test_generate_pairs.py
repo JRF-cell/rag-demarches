@@ -2,7 +2,7 @@ import json
 
 import pandas as pd
 
-from src.evaluation.gemini import GeminiClient, ServiceUnavailable
+from src.evaluation.gemini import GeminiClient, ServiceUnavailable, response_text
 from src.training.generate_pairs import (
     build_pairs,
     call_with_resumes,
@@ -129,3 +129,37 @@ def test_call_with_resumes_gives_up_after_max_resumes():
     client, waits = FlakyClient(failures=5), []
     status = call_with_resumes(plans, client, {**RESUME_CONFIG, "max_resumes": 2}, waits.append)
     assert status == "unavailable" and waits == [900, 900] and not client.cache
+
+
+def test_mistral_generation_config_and_wrapped_array():
+    gen = generation_config({**CONFIG, "provider": "mistral", "thinking_level": "minimal"})
+    assert gen == {
+        "temperature": 0.7,
+        "random_seed": 0,
+        "response_format": {"type": "json_object"},
+    }
+    text = json.dumps({"questions": [{"chunk_id": "F1-000", "question": "A ?"}]})
+    items, _ = parse_response(text, {"F1-000"})
+    assert [i["question"] for i in items] == ["A ?"]
+
+
+def test_mistral_client_sends_chat_body_and_reads_choice(tmp_path):
+    sent = []
+
+    def post(url, body, key):
+        sent.append((url, body))
+        return {
+            "choices": [{"message": {"content": '[{"chunk_id": "F1-000", "question": "B ?"}]'}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+        }
+
+    client = GeminiClient(
+        "mistral-x", "k", tmp_path, 60.0, post=post, sleep=lambda s: None, provider="mistral"
+    )
+    record = client.generate("prompt", {"temperature": 0.7})
+    url, body = sent[0]
+    assert url.startswith("https://api.mistral.ai/")
+    assert body["model"] == "mistral-x" and body["messages"][0]["content"] == "prompt"
+    assert body["temperature"] == 0.7
+    assert response_text(record["response"]).startswith("[")
+    assert client.token_window[-1][1] == 15
