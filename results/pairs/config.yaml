@@ -33,3 +33,5 @@ thinking_level: minimal
 # at most max_resumes times (48 x 15 min = 12 h).
 resume_wait_minutes: 15
 max_resumes: 48
+# Pairs drawn from the train side for the hand review (src/training/review_pairs.py).
+review_sample: 30
