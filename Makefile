@@ -2,7 +2,7 @@ PYTHON ?= python3.11
 VENV := .venv
 PY := $(VENV)/bin/python
 
-.PHONY: install data explore split questions questions-dry review review-sample validated test lint format eval report bootstrap dev-split pairs-dry pairs api
+.PHONY: install data explore split questions questions-dry review review-sample validated test lint format eval report bootstrap dev-split pairs-dry pairs pairs-review pairs-review-stats api
 
 install:
 	$(PYTHON) -m venv $(VENV)
@@ -63,6 +63,12 @@ pairs-dry:
 
 pairs:
 	$(PY) -u -m src.training.generate_pairs --call
+
+pairs-review:
+	$(PY) -m src.training.review_pairs --sample
+
+pairs-review-stats:
+	$(PY) -m src.training.review_pairs --stats
 
 api:
 	@echo "Not implemented yet"; exit 1
